@@ -1,0 +1,206 @@
+name: DISNEY_CATALOG_SV
+description: Disney+ catalog star schema (Silver layer) for Cortex Analyst natural-language queries
+tables:
+  - name: COUNTRIES
+    description: Unique list of production countries
+    base_table:
+      database: DB_PROJECT_GROUP_9
+      schema: SILVER
+      table: DIM_COUNTRY
+    primary_key:
+      columns:
+        - COUNTRY_ID
+    dimensions:
+      - name: COUNTRY_NAME
+        synonyms:
+          - country
+          - production country
+        description: "Production country such as USA, UK, Canada"
+        expr: countries.country_name
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+  - name: FACTS
+    description: Content fact table with one record per title
+    base_table:
+      database: DB_PROJECT_GROUP_9
+      schema: SILVER
+      table: FACT_CONTENT
+    primary_key:
+      columns:
+        - CONTENT_ID
+    metrics:
+      - name: TOTAL_CONTENT
+        description: Total content records in the fact table
+        expr: SUM(facts.title_count)
+        access_modifier: public_access
+  - name: GENRES
+    description: Unique list of genres
+    base_table:
+      database: DB_PROJECT_GROUP_9
+      schema: SILVER
+      table: DIM_GENRE
+    primary_key:
+      columns:
+        - GENRE_ID
+    dimensions:
+      - name: GENRE_NAME
+        synonyms:
+          - genre
+          - category
+        description: "Genre name such as Family, Comedy, Animation"
+        expr: genres.genre_name
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+  - name: TITLES
+    synonyms:
+      - shows
+      - movies
+      - content
+      - catalog
+    description: "One row per unique Disney+ title (movie, series, or episode)"
+    base_table:
+      database: DB_PROJECT_GROUP_9
+      schema: SILVER
+      table: DIM_TITLE
+    primary_key:
+      columns:
+        - TITLE_ID
+    dimensions:
+      - name: ADDED_DATE
+        description: Date the title was added to Disney+
+        expr: titles.added_at
+        data_type: DATE
+        access_modifier: public_access
+      - name: ADDED_YEAR
+        synonyms:
+          - year added
+        description: Year the title was added to Disney+
+        expr: YEAR(titles.added_at)
+        data_type: "NUMBER(4,0)"
+        access_modifier: public_access
+      - name: AGE_RATING
+        synonyms:
+          - rating
+          - maturity rating
+          - MPAA rating
+        description: "Content rating such as G, PG, PG-13, TV-PG, TV-G"
+        expr: titles.rated
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+      - name: CONTENT_TYPE
+        synonyms:
+          - type
+          - format
+        description: "Content type: movie, series, or episode"
+        expr: titles.type
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+      - name: DIRECTOR_NAME
+        description: Director(s) of the title
+        expr: titles.director
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+      - name: RELEASE_YEAR
+        synonyms:
+          - year
+          - year released
+        description: Year the title was released (null for multi-year series like 2018-)
+        expr: TRY_TO_NUMBER(titles.year)
+        data_type: "NUMBER(38,0)"
+        access_modifier: public_access
+      - name: TITLE_LANGUAGE
+        description: Spoken language(s) of the title
+        expr: titles.language
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+      - name: TITLE_NAME
+        synonyms:
+          - title
+          - show name
+          - movie name
+        description: Name of the title
+        expr: titles.title
+        data_type: VARCHAR(16777216)
+        access_modifier: public_access
+    metrics:
+      - name: AVG_IMDB_RATING
+        description: Average IMDb rating
+        expr: AVG(titles.imdb_rating)
+        access_modifier: public_access
+      - name: AVG_METASCORE
+        description: Average Metascore
+        expr: AVG(titles.metascore)
+        access_modifier: public_access
+      - name: AVG_RUNTIME
+        description: Average runtime in minutes
+        expr: AVG(titles.runtime)
+        access_modifier: public_access
+      - name: TOTAL_IMDB_VOTES
+        description: Total IMDb votes
+        expr: SUM(titles.imdb_votes)
+        access_modifier: public_access
+      - name: TOTAL_TITLES
+        synonyms:
+          - number of titles
+          - title count
+          - how many titles
+        description: Number of unique titles
+        expr: COUNT(DISTINCT titles.title_id)
+        access_modifier: public_access
+  - name: TITLE_COUNTRIES
+    description: Bridge table linking titles to their production countries (many-to-many)
+    base_table:
+      database: DB_PROJECT_GROUP_9
+      schema: SILVER
+      table: BRIDGE_TITLE_COUNTRY
+    metrics:
+      - name: TITLES_IN_COUNTRY
+        synonyms:
+          - titles per country
+        description: Number of unique titles from a country (use with country_name)
+        expr: COUNT(DISTINCT title_countries.title_id)
+        access_modifier: public_access
+  - name: TITLE_GENRES
+    description: Bridge table linking titles to their genres (many-to-many)
+    base_table:
+      database: DB_PROJECT_GROUP_9
+      schema: SILVER
+      table: BRIDGE_TITLE_GENRE
+    metrics:
+      - name: TITLES_IN_GENRE
+        synonyms:
+          - titles per genre
+        description: Number of unique titles in a genre (use with genre_name)
+        expr: COUNT(DISTINCT title_genres.title_id)
+        access_modifier: public_access
+relationships:
+  - name: FACTS_TO_TITLES
+    left_table: FACTS
+    right_table: TITLES
+    relationship_columns:
+      - left_column: TITLE_ID
+        right_column: TITLE_ID
+  - name: TITLE_COUNTRIES_TO_COUNTRIES
+    left_table: TITLE_COUNTRIES
+    right_table: COUNTRIES
+    relationship_columns:
+      - left_column: COUNTRY_ID
+        right_column: COUNTRY_ID
+  - name: TITLE_COUNTRIES_TO_TITLES
+    left_table: TITLE_COUNTRIES
+    right_table: TITLES
+    relationship_columns:
+      - left_column: TITLE_ID
+        right_column: TITLE_ID
+  - name: TITLE_GENRES_TO_GENRES
+    left_table: TITLE_GENRES
+    right_table: GENRES
+    relationship_columns:
+      - left_column: GENRE_ID
+        right_column: GENRE_ID
+  - name: TITLE_GENRES_TO_TITLES
+    left_table: TITLE_GENRES
+    right_table: TITLES
+    relationship_columns:
+      - left_column: TITLE_ID
+        right_column: TITLE_ID
